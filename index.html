@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="theme-color" content="#1a1a1e">
+    <title>Upscaler Pro</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        :root {
+            --bg: #1a1a1e;
+            --bg-secondary: #242428;
+            --bg-tertiary: #2a2a2f;
+            --text: #ffffff;
+            --text-dim: #8a8a8f;
+            --accent: #3b82f6;
+            --accent-hover: #2563eb;
+            --border: #3a3a3f;
+            --success: #22c55e;
+            --error: #ef4444;
+        }
+
+        html, body {
+            height: 100%;
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            overflow: hidden;
+        }
+
+        /* === UPLOAD SCREEN === */
+        #uploadScreen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            padding: 24px;
+        }
+
+        #uploadScreen.hidden { display: none; }
+
+        .app-title {
+            font-size: 28px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .app-subtitle {
+            font-size: 14px;
+            color: var(--text-dim);
+            margin-bottom: 48px;
+        }
+
+        #uploadBox {
+            width: 100%;
+            max-width: 320px;
+            height: 200px;
+            border: 2px dashed var(--border);
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s;
+        }
+
+        #uploadBox:active {
+            background: var(--bg-secondary);
+            border-color: var(--accent);
+        }
+
+        #uploadBox svg {
+            width: 48px;
+            height: 48px;
+            stroke: var(--text-dim);
+            margin-bottom: 16px;
+        }
+
+        #uploadBox p {
+            font-size: 16px;
+            color: var(--text);
+            margin-bottom: 4px;
+        }
+
+        #uploadBox span {
+            font-size: 12px;
+            color: var(--text-dim);
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        /* === EDITOR SCREEN === */
+        #editorScreen {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        #editorScreen.active {
+            display: flex;
+        }
+
+        /* Header */
+        .editor-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .back-btn {
+            background: none;
+            border: none;
+            color: var(--accent);
+            font-size: 16px;
+            cursor: pointer;
+            padding: 8px;
+            margin: -8px;
+        }
+
+        .file-name {
+            font-size: 14px;
+            font-weight: 500;
+            max-width: 200px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .export-btn {
+            background: var(--accent);
+            border: none;
+            color: white;
+            font-size: 14px;
+            font-weight: 500;
+            padding: 8px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .export-btn:active {
+            background: var(--accent-hover);
+        }
+
+        .export-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        /* Preview Area */
+        .preview-area {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+            background: #000;
+        }
+
+        .preview-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #previewCanvas {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        /* Compare Slider */
+        .compare-toggle {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            background: rgba(0,0,0,0.7);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .compare-toggle button {
+            background: none;
+            border: none;
+            color: var(--text-dim);
+            padding: 10px 16px;
+            font-size: 13px;
+            cursor: pointer;
+        }
+
+        .compare-toggle button.active {
+            background: var(--accent);
+            color: white;
+        }
+
+        /* Controls Panel */
+        .controls-panel {
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border);
+            padding: 16px;
+            max-height: 45%;
+            overflow-y: auto;
+            flex-shrink: 0;
+        }
+
+        .control-section {
+            margin-bottom: 20px;
+        }
+
+        .control-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .section-title {
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-dim);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            margin-bottom: 12px;
+        }
+
+        /* Scale Buttons */
+        .scale-options {
+            display: flex;
+            gap: 8px;
+        }
+
+        .scale-btn {
+            flex: 1;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 12px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+        }
+
+        .scale-btn.active {
+            background: var(--accent);
+            border-color: var(--accent);
+        }
+
+        /* Sliders */
+        .slider-control {
+            margin-bottom: 16px;
+        }
+
+        .slider-control:last-child {
+            margin-bottom: 0;
+        }
+
+        .slider-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+        }
+
+        .slider-label {
+            font-size: 13px;
+            color: var(--text);
+        }
+
+        .slider-value {
+            font-size: 13px;
+            color: var(--text-dim);
+            font-variant-numeric: tabular-nums;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 4px;
+            -webkit-appearance: none;
+            background: var(--bg-tertiary);
+            border-radius: 2px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            background: var(--accent);
+            border-radius: 50%;
+            cursor: pointer;
+        }
+
+        /* Processing Overlay */
+        #processingOverlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.85);
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            z-index: 100;
+        }
+
+        #processingOverlay.active {
+            display: flex;
+        }
+
+        .spinner {
+            width: 48px;
+            height: 48px;
+            border: 3px solid var(--bg-tertiary);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin-bottom: 16px;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .processing-text {
+            font-size: 16px;
+            color: var(--text);
+        }
+
+        .processing-progress {
+            font-size: 13px;
+            color: var(--text-dim);
+            margin-top: 8px;
+        }
+
+        /* Safe area for notch */
+        @supports (padding-top: env(safe-area-inset-top)) {
+            .editor-header {
+                padding-top: calc(12px + env(safe-area-inset-top));
+            }
+            .controls-panel {
+                padding-bottom: calc(16px + env(safe-area-inset-bottom));
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Upload Screen -->
+    <div id="uploadScreen">
+        <h1 class="app-title">Upscaler Pro</h1>
+        <p class="app-subtitle">AI-powered image enhancement</p>
+        
+        <div id="uploadBox">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5">
+                <path d="M12 16V4m0 0l-4 4m4-4l4 4M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/>
+            </svg>
+            <p>Tap to select image</p>
+            <span>JPG, PNG, HEIC supported</span>
+        </div>
+        
+        <input type="file" id="fileInput" accept="image/*">
+    </div>
+
+    <!-- Editor Screen -->
+    <div id="editorScreen">
+        <header class="editor-header">
+            <button class="back-btn" id="backBtn">← Back</button>
+            <span class="file-name" id="fileName">image.jpg</span>
+            <button class="export-btn" id="exportBtn">Export</button>
+        </header>
+
+        <div class="preview-area">
+            <div class="preview-container">
+                <canvas id="previewCanvas"></canvas>
+            </div>
+            <div class="compare-toggle">
+                <button id="showOriginal">Original</button>
+                <button id="showEnhanced" class="active">Enhanced</button>
+            </div>
+        </div>
+
+        <div class="controls-panel">
+            <div class="control-section">
+                <h3 class="section-title">Upscale</h3>
+                <div class="scale-options">
+                    <button class="scale-btn active" data-scale="2">2×</button>
+                    <button class="scale-btn" data-scale="3">3×</button>
+                    <button class="scale-btn" data-scale="4">4×</button>
+                </div>
+            </div>
+
+            <div class="control-section">
+                <h3 class="section-title">Enhancement</h3>
+                
+                <div class="slider-control">
+                    <div class="slider-header">
+                        <span class="slider-label">Sharpness</span>
+                        <span class="slider-value" id="sharpnessValue">50</span>
+                    </div>
+                    <input type="range" id="sharpness" min="0" max="100" value="50">
+                </div>
+
+                <div class="slider-control">
+                    <div class="slider-header">
+                        <span class="slider-label">Noise Reduction</span>
+                        <span class="slider-value" id="noiseValue">30</span>
+                    </div>
+                    <input type="range" id="noise" min="0" max="100" value="30">
+                </div>
+
+                <div class="slider-control">
+                    <div class="slider-header">
+                        <span class="slider-label">Detail</span>
+                        <span class="slider-value" id="detailValue">50</span>
+                    </div>
+                    <input type="range" id="detail" min="0" max="100" value="50">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Processing Overlay -->
+    <div id="processingOverlay">
+        <div class="spinner"></div>
+        <p class="processing-text">Enhancing image...</p>
+        <p class="processing-progress" id="progressText">Upscaling</p>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
